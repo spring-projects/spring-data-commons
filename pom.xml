@@ -372,6 +372,21 @@
 					</execution>
 				</executions>
 			</plugin>
+			<plugin>
+				<groupId>org.jetbrains.kotlin</groupId>
+				<artifactId>kotlin-maven-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>test-compile</id>
+						<configuration>
+							<args combine.children="append">
+								<!-- Compile interface methods to JVM default methods (default for language version 2.2+) -->
+								<arg>-jvm-default=enable</arg>
+							</args>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 		</plugins>
 	</build>
 
