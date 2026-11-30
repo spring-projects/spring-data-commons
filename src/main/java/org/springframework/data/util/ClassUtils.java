@@ -28,6 +28,7 @@ import org.springframework.util.Assert;
  * @author Oliver Gierke
  * @author Mark Paluch
  * @author Johannes Englmeier
+ * @author Christoph Strobl
  * @since 3.5
  */
 public abstract class ClassUtils {
@@ -50,29 +51,32 @@ public abstract class ClassUtils {
 	 */
 	public static void ifPresent(String className, @Nullable ClassLoader classLoader, Consumer<Class<?>> action) {
 
-		try {
-			Class<?> theClass = org.springframework.util.ClassUtils.forName(className, classLoader);
-			action.accept(theClass);
-		} catch (IllegalAccessError err) {
-			throw new IllegalStateException(
-					"Readability mismatch in inheritance hierarchy of class [" + className + "]: " + err.getMessage(), err);
-		} catch (Throwable ex) {
-			// Typically ClassNotFoundException or NoClassDefFoundError...
+		Class<?> clazz = loadIfPresent(className, classLoader);
+
+		if (clazz != null) {
+			action.accept(clazz);
 		}
 	}
 
 	/**
 	 * Loads the class with the given name using the given {@link ClassLoader}.
 	 *
-	 * @param name the name of the class to be loaded.
+	 * @param className the name of the class to be loaded.
 	 * @param classLoader the class loader to use (can be {@literal null}, which indicates the default class loader).
 	 * @return the {@link Class} or {@literal null} in case the class can't be loaded for any reason.
+	 * @throws IllegalStateException if the corresponding class is resolvable but there was a readability mismatch in the
+	 *           inheritance hierarchy of the class (typically a missing dependency declaration in a Jigsaw module
+	 *           definition for a superclass or interface implemented by the class to be checked here)
 	 */
-	public static @Nullable Class<?> loadIfPresent(String name, @Nullable ClassLoader classLoader) {
+	public static @Nullable Class<?> loadIfPresent(String className, @Nullable ClassLoader classLoader) {
 
 		try {
-			return org.springframework.util.ClassUtils.forName(name, classLoader);
-		} catch (Exception o_O) {
+			return org.springframework.util.ClassUtils.forName(className, classLoader);
+		} catch (IllegalAccessError err) {
+			throw new IllegalStateException(
+					"Readability mismatch in inheritance hierarchy of class [" + className + "]: " + err.getMessage(), err);
+		} catch (Throwable o_O) {
+			// Typically ClassNotFoundException, NoClassDefFoundError or MissingReflectionRegistrationError...
 			return null;
 		}
 	}
