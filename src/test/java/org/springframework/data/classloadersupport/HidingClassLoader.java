@@ -18,7 +18,10 @@ package org.springframework.data.classloadersupport;
 import java.net.URLClassLoader;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.instrument.classloading.ShadowingClassLoader;
 import org.springframework.util.Assert;
@@ -28,7 +31,8 @@ import org.springframework.util.Assert;
  * <ul>
  * <li>shadowed: reloaded by this classloader no matter if they are loaded already by the SystemClassLoader</li>
  * <li>hidden: not loaded by this classloader no matter if they are loaded already by the SystemClassLoader. Trying to
- * load these classes results in a {@link ClassNotFoundException}</li>
+ * load these classes results in a {@link ClassNotFoundException} or the {@link Error} provided through
+ * {@link #failingWith(Function)}</li>
  * <li>all other classes get loaded by the SystemClassLoader</li>
  * </ul>
  *
@@ -39,12 +43,18 @@ import org.springframework.util.Assert;
 public class HidingClassLoader extends ShadowingClassLoader {
 
 	private final Collection<String> hidden;
+	private final @Nullable Function<String, ? extends Error> errorFunction;
 
 	HidingClassLoader(Collection<String> hidden) {
+		this(hidden, null);
+	}
+
+	HidingClassLoader(Collection<String> hidden, @Nullable Function<String, ? extends @Nullable Error> errorFunction) {
 
 		super(URLClassLoader.getSystemClassLoader(), false);
 
 		this.hidden = hidden;
+		this.errorFunction = errorFunction;
 	}
 
 	/**
@@ -71,6 +81,20 @@ public class HidingClassLoader extends ShadowingClassLoader {
 				.collect(Collectors.toList()));
 	}
 
+	/**
+	 * Creates a new {@link HidingClassLoader} reporting hidden types through the {@link Error} created by the given
+	 * function instead of a {@link ClassNotFoundException}, such as GraalVM's {@code MissingReflectionRegistrationError}.
+	 *
+	 * @param errorFunction must not be {@literal null}.
+	 * @return
+	 */
+	public HidingClassLoader failingWith(Function<String, ? extends Error> errorFunction) {
+
+		Assert.notNull(errorFunction, "Error function must not be null");
+
+		return new HidingClassLoader(hidden, errorFunction);
+	}
+
 	@Override
 	public Class<?> loadClass(String name) throws ClassNotFoundException {
 
@@ -95,6 +119,14 @@ public class HidingClassLoader extends ShadowingClassLoader {
 	private void checkIfHidden(Class<?> type) throws ClassNotFoundException {
 
 		if (hidden.stream().anyMatch(it -> type.getName().startsWith(it))) {
+
+			if (errorFunction != null) {
+				Error error = errorFunction.apply(type.getName());
+				if (error != null) {
+					throw error;
+				}
+			}
+
 			throw new ClassNotFoundException();
 		}
 	}
