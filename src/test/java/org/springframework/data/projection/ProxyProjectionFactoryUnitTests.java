@@ -20,7 +20,9 @@ import static org.assertj.core.api.Assertions.*;
 import example.NoNullableMarkedInterface;
 
 import java.lang.reflect.Proxy;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
@@ -46,6 +48,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  * @author Mark Paluch
  * @author Jens Schauder
  * @author Christoph Strobl
+ * @author Hankyu Jang
  */
 class ProxyProjectionFactoryUnitTests {
 
@@ -312,6 +315,15 @@ class ProxyProjectionFactoryUnitTests {
 		});
 	}
 
+	@Test // GH-3586
+	void convertsOffsetDateTimeToInstant() {
+
+		var timestamp = OffsetDateTime.parse("2021-03-14T16:30:00.123456+05:30");
+		var projection = factory.createProjection(EventProjection.class, Map.of("occurredAt", timestamp));
+
+		assertThat(projection.getOccurredAt()).isEqualTo(Instant.parse("2021-03-14T11:00:00.123456Z"));
+	}
+
 	@Test // DATACMNS-1836
 	void supportsDateToLocalDateTimeConversion() {
 
@@ -387,6 +399,11 @@ class ProxyProjectionFactoryUnitTests {
 	}
 
 	interface Contact {}
+
+	interface EventProjection {
+
+		Instant getOccurredAt();
+	}
 
 	interface CustomerWithLocalDateTime {
 

@@ -16,6 +16,8 @@
 package org.springframework.data.projection;
 
 import java.lang.reflect.Method;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -48,6 +50,7 @@ import org.springframework.util.ClassUtils;
  * @author Christoph Strobl
  * @author Mark Paluch
  * @author Jens Schauder
+ * @author Hankyu Jang
  * @see SpelAwareProxyProjectionFactory
  * @since 1.10
  */
@@ -57,6 +60,7 @@ class ProxyProjectionFactory implements ProjectionFactory, BeanClassLoaderAware 
 
 	static {
 		Jsr310Converters.getConvertersToRegister().forEach(CONVERSION_SERVICE::addConverter);
+		CONVERSION_SERVICE.addConverter(OffsetDateTime.class, Instant.class, OffsetDateTime::toInstant);
 		NullableWrapperConverters.registerConvertersIn(CONVERSION_SERVICE);
 		CONVERSION_SERVICE.removeConvertible(Object.class, Object.class);
 	}
