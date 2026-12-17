@@ -49,6 +49,7 @@ import org.springframework.util.StringUtils;
  */
 public abstract class SortHandlerMethodArgumentResolverSupport {
 
+	private static final String IGNORECASE = "ignorecase";
 	private static final String DEFAULT_PARAMETER = "sort";
 	private static final String DEFAULT_PROPERTY_DELIMITER = ",";
 	private static final String DEFAULT_QUALIFIER_DELIMITER = "_";
@@ -249,10 +250,10 @@ public abstract class SortHandlerMethodArgumentResolverSupport {
 			Direction direction = order.getDirection();
 
 			if (builder == null) {
-				builder = new ExpressionBuilder(direction);
-			} else if (!builder.hasSameDirectionAs(order)) {
+				builder = new ExpressionBuilder(direction, order.isIgnoreCase());
+			} else if (!builder.hasSameDirectionAndIgnoreCaseAs(order)) {
 				builder.dumpExpressionIfPresentInto(expressions);
-				builder = new ExpressionBuilder(direction);
+				builder = new ExpressionBuilder(direction, order.isIgnoreCase());
 			}
 
 			builder.add(order.getProperty());
@@ -310,6 +311,7 @@ public abstract class SortHandlerMethodArgumentResolverSupport {
 
 		private final List<String> elements = new ArrayList<>();
 		private final Direction direction;
+		private final boolean ignoreCase;
 
 		/**
 		 * Sets up a new {@link ExpressionBuilder} for properties to be sorted in the given {@link Direction}.
@@ -317,9 +319,21 @@ public abstract class SortHandlerMethodArgumentResolverSupport {
 		 * @param direction must not be {@literal null}.
 		 */
 		ExpressionBuilder(Direction direction) {
+			this(direction, false);
+		}
+
+		/**
+		 * Sets up a new {@link ExpressionBuilder} for properties to be sorted in the given {@link Direction} and with the
+		 * given case sensitivity.
+		 *
+		 * @param direction must not be {@literal null}.
+		 * @param ignoreCase whether the properties are sorted case-insensitively.
+		 */
+		ExpressionBuilder(Direction direction, boolean ignoreCase) {
 
 			Assert.notNull(direction, "Direction must not be null");
 			this.direction = direction;
+			this.ignoreCase = ignoreCase;
 		}
 
 		/**
@@ -330,6 +344,17 @@ public abstract class SortHandlerMethodArgumentResolverSupport {
 		 */
 		boolean hasSameDirectionAs(Order order) {
 			return this.direction == order.getDirection();
+		}
+
+		/**
+		 * Returns whether the given {@link Order} has the same direction and the same case sensitivity as the current
+		 * {@link ExpressionBuilder}.
+		 *
+		 * @param order must not be {@literal null}.
+		 * @return
+		 */
+		boolean hasSameDirectionAndIgnoreCaseAs(Order order) {
+			return hasSameDirectionAs(order) && this.ignoreCase == order.isIgnoreCase();
 		}
 
 		/**
@@ -355,6 +380,11 @@ public abstract class SortHandlerMethodArgumentResolverSupport {
 			}
 
 			elements.add(direction.name().toLowerCase());
+
+			if (ignoreCase) {
+				elements.add(IGNORECASE);
+			}
+
 			expressions.add(StringUtils.collectionToDelimitedString(elements, propertyDelimiter));
 
 			return expressions;
@@ -368,8 +398,6 @@ public abstract class SortHandlerMethodArgumentResolverSupport {
 	 * @since 2.3
 	 */
 	static class SortOrderParser {
-
-		private static final String IGNORECASE = "ignorecase";
 
 		private final String[] elements;
 		private final int lastIndex;

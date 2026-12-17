@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.hateoas.server.mvc.UriComponentsContributor;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -41,6 +42,28 @@ class HateoasPageableHandlerMethodArgumentResolverUnitTests
 		assertUriStringFor(REFERENCE_WITHOUT_SORT, basicString);
 		assertUriStringFor(REFERENCE_WITH_SORT, basicString + "&sort=firstname,lastname,desc");
 		assertUriStringFor(REFERENCE_WITH_SORT_FIELDS, basicString + "&sort=firstname,lastname,asc");
+	}
+
+	@Test // #3593
+	void keepsTheIgnoreCaseFlagWhenFoldingSortExpressions() {
+
+		var sort = Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id"));
+		var builder = UriComponentsBuilder.fromPath("/");
+
+		getResolver().enhance(builder, null, PageRequest.of(0, 10, sort));
+
+		assertThat(builder.build().getQueryParams().get("sort")).containsExactly("name,asc,ignorecase", "id,asc");
+	}
+
+	@Test // #3593
+	void foldsAdjacentIgnoreCaseOrdersIntoASingleExpression() {
+
+		var sort = Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id").ignoreCase());
+		var builder = UriComponentsBuilder.fromPath("/");
+
+		getResolver().enhance(builder, null, PageRequest.of(0, 10, sort));
+
+		assertThat(builder.build().getQueryParams().get("sort")).containsExactly("name,id,asc,ignorecase");
 	}
 
 	@Test // DATACMNS-343
