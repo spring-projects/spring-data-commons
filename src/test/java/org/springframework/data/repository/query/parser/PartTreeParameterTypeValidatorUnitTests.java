@@ -31,6 +31,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.repository.query.DefaultParameters;
+import org.springframework.data.repository.query.Parameters;
+import org.springframework.data.repository.query.ParametersSource;
 
 /**
  * Unit tests for {@link PartTreeParameterTypeValidator}.
@@ -243,9 +246,33 @@ class PartTreeParameterTypeValidatorUnitTests {
 
 		PartTree tree = new PartTree("findByFirstname", Person.class);
 
+		assertThatIllegalArgumentException().isThrownBy(
+				() -> PartTreeParameterTypeValidator.validate(null, method("findByFirstname", String.class)));
 		assertThatIllegalArgumentException()
-				.isThrownBy(() -> PartTreeParameterTypeValidator.validate(null, method("findByFirstname", String.class)));
-		assertThatIllegalArgumentException().isThrownBy(() -> PartTreeParameterTypeValidator.validate(tree, null));
+				.isThrownBy(() -> PartTreeParameterTypeValidator.validate(tree, (Method) null));
+		assertThatIllegalArgumentException()
+				.isThrownBy(() -> PartTreeParameterTypeValidator.validate(tree, (Parameters<?, ?>) null));
+	}
+
+	@Test
+	void validatesParameters() {
+
+		Method method = method("findByFirstname", Float.class);
+		Parameters<?, ?> parameters = new DefaultParameters(ParametersSource.of(method));
+
+		assertThatIllegalArgumentException()
+				.isThrownBy(() -> PartTreeParameterTypeValidator.validate(new PartTree("findByFirstname", Person.class),
+						parameters));
+	}
+
+	@Test
+	void acceptsParametersWithMatchingTypes() {
+
+		Method method = method("findByFirstname", String.class);
+		Parameters<?, ?> parameters = new DefaultParameters(ParametersSource.of(method));
+
+		assertThatNoException().isThrownBy(
+				() -> PartTreeParameterTypeValidator.validate(new PartTree("findByFirstname", Person.class), parameters));
 	}
 
 	private static void validate(String methodName, Class<?>... parameterTypes) {
