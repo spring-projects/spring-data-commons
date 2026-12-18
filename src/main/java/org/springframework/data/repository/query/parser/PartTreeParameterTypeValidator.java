@@ -76,10 +76,28 @@ public final class PartTreeParameterTypeValidator {
 	 */
 	public static void validate(PartTree tree, Method method) {
 
-		Assert.notNull(tree, "PartTree must not be null");
 		Assert.notNull(method, "Method must not be null");
 
-		Parameters<?, ?> parameters = new DefaultParameters(ParametersSource.of(method));
+		validate(tree, new DefaultParameters(ParametersSource.of(method)), method.getName());
+	}
+
+	/**
+	 * Validates that the bindable {@link Parameters} can be bound to the properties of the given {@link PartTree}.
+	 *
+	 * @param tree must not be {@literal null}.
+	 * @param parameters must not be {@literal null}.
+	 * @throws IllegalArgumentException if a bindable parameter cannot be assigned or converted to the type of the
+	 *           property it is compared against.
+	 */
+	public static void validate(PartTree tree, Parameters<?, ?> parameters) {
+		validate(tree, parameters, null);
+	}
+
+	private static void validate(PartTree tree, Parameters<?, ?> parameters, @Nullable String methodName) {
+
+		Assert.notNull(tree, "PartTree must not be null");
+		Assert.notNull(parameters, "Parameters must not be null");
+
 		Iterator<? extends Parameter> bindableParameters = parameters.getBindableParameters().iterator();
 
 		for (Part part : tree.getParts()) {
@@ -93,7 +111,7 @@ public final class PartTreeParameterTypeValidator {
 				Parameter parameter = bindableParameters.next();
 
 				if (comparesValue(part.getType())) {
-					verifyTypeCompatibility(part, parameter, method);
+					verifyTypeCompatibility(part, parameter, methodName);
 				}
 			}
 		}
@@ -112,7 +130,7 @@ public final class PartTreeParameterTypeValidator {
 		};
 	}
 
-	private static void verifyTypeCompatibility(Part part, Parameter parameter, Method method) {
+	private static void verifyTypeCompatibility(Part part, Parameter parameter, @Nullable String methodName) {
 
 		PropertyPath property = part.getProperty();
 		Class<?> parameterType = ClassUtils.resolvePrimitiveIfNecessary(parameter.getType());
@@ -127,10 +145,10 @@ public final class PartTreeParameterTypeValidator {
 		}
 
 		throw new IllegalArgumentException(String.format(
-				"Cannot bind parameter %s of type %s to property %s of type %s in query method %s; the parameter type "
-						+ "has to be assignable to the property type or convertible into it",
+				"Cannot bind parameter %s of type %s to property %s of type %s%s; the parameter type has to be "
+						+ "assignable to the property type or convertible into it",
 				describe(parameter), parameterType.getName(), property.toDotPath(), propertyType.getName(),
-				method.getName()));
+				methodName == null ? "" : " in query method " + methodName));
 	}
 
 	private static String describe(Parameter parameter) {
