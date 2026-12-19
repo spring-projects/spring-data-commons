@@ -16,7 +16,6 @@
 package org.springframework.data.web;
 
 import org.springframework.beans.BeansException;
-import org.springframework.beans.MutablePropertyValues;
 import org.springframework.beans.factory.BeanClassLoaderAware;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.BeanFactoryAware;
@@ -46,6 +45,7 @@ import org.springframework.web.multipart.support.MultipartResolutionDelegate;
  * @author Chris Bono
  * @author Mark Paluch
  * @author Christoph Strobl
+ * @author Sungjun Hwang
  * @since 1.10
  */
 public class ProxyingHandlerMethodArgumentResolver extends ModelAttributeMethodProcessor
@@ -106,7 +106,7 @@ public class ProxyingHandlerMethodArgumentResolver extends ModelAttributeMethodP
 			return false;
 		}
 
-		// Multipart not currently supported
+		// Direct multipart arguments are not supported
 		if (MultipartResolutionDelegate.isMultipartArgument(parameter)) {
 			return false;
 		}
@@ -122,7 +122,7 @@ public class ProxyingHandlerMethodArgumentResolver extends ModelAttributeMethodP
 
 		MapDataBinder binder = new MapDataBinder(parameter.getParameterType(), conversionService.getObject(),
 				collectionSizeLimit);
-		binder.bind(new MutablePropertyValues(request.getParameterMap()));
+		binder.bind(request);
 
 		return proxyFactory.createProjection(parameter.getParameterType(), binder.getTarget());
 	}

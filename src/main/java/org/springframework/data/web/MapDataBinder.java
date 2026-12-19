@@ -27,6 +27,7 @@ import org.springframework.beans.AbstractPropertyAccessor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.ConfigurablePropertyAccessor;
+import org.springframework.beans.MutablePropertyValues;
 import org.springframework.beans.NotWritablePropertyException;
 import org.springframework.beans.PropertyAccessor;
 import org.springframework.context.expression.MapAccessor;
@@ -47,6 +48,8 @@ import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.SimpleEvaluationContext;
 import org.springframework.util.Assert;
 import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.multipart.MultipartRequest;
 
 /**
  * A {@link WebDataBinder} that automatically binds all properties exposed in the given type using a {@link Map}.
@@ -54,6 +57,7 @@ import org.springframework.web.bind.WebDataBinder;
  * @author Oliver Gierke
  * @author Johannes Englmeier
  * @author Christoph Strobl
+ * @author Sungjun Hwang
  * @since 1.10
  */
 class MapDataBinder extends WebDataBinder {
@@ -88,6 +92,18 @@ class MapDataBinder extends WebDataBinder {
 		this.type = type;
 		this.conversionService = conversionService;
 		this.setAutoGrowCollectionLimit(collectionSizeLimit);
+	}
+
+	void bind(NativeWebRequest request) {
+
+		var values = new MutablePropertyValues(request.getParameterMap());
+		var multipartRequest = request.getNativeRequest(MultipartRequest.class);
+
+		if (multipartRequest != null) {
+			bindMultipart(multipartRequest.getMultiFileMap(), values);
+		}
+
+		bind(values);
 	}
 
 	@NonNull

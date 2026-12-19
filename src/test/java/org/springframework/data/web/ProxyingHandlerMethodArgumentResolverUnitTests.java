@@ -28,7 +28,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.convert.support.DefaultConversionService;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.mock.web.MockMultipartHttpServletRequest;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.support.DefaultDataBinderFactory;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -37,6 +43,7 @@ import org.springframework.web.multipart.MultipartFile;
  * @author Oliver Gierke
  * @author Chris Bono
  * @author Mark Paluch
+ * @author Sungjun Hwang
  * @soundtrack Karlijn Langendijk & Sönke Meinen - Englishman In New York (Sting,
  *             https://www.youtube.com/watch?v=O7LZsqrnaaA)
  */
@@ -125,6 +132,46 @@ class ProxyingHandlerMethodArgumentResolverUnitTests {
 		assertThat(resolver.supportsParameter(parameter)).isFalse();
 	}
 
+	@Test // GH-1136
+	void bindsMultipartFilesAndFormParameters() throws Exception {
+
+		var request = new MockMultipartHttpServletRequest();
+		var file = new MockMultipartFile("file", "one.txt", "text/plain", new byte[] { 1 });
+		var first = new MockMultipartFile("files", "two.txt", "text/plain", new byte[] { 2 });
+		var second = new MockMultipartFile("files", "three.txt", "text/plain", new byte[] { 3 });
+		request.addFile(file);
+		request.addFile(first);
+		request.addFile(second);
+		request.addParameter("name", "example");
+
+		var result = (MultipartProjection) resolver.resolveArgument(getParameter("withMultipartProjection"),
+				new ModelAndViewContainer(), new ServletWebRequest(request), new DefaultDataBinderFactory(null));
+
+		assertThat(result.getFile()).isSameAs(file);
+		assertThat(result.getFiles()).containsExactly(first, second);
+		assertThat(result.getName()).isEqualTo("example");
+	}
+
+	@Test // GH-1136
+	void bindsOrdinaryFormParameters() throws Exception {
+
+		var request = new MockHttpServletRequest();
+		request.addParameter("name", "example");
+
+		var result = (MultipartProjection) resolver.resolveArgument(getParameter("withMultipartProjection"),
+				new ModelAndViewContainer(), new ServletWebRequest(request), new DefaultDataBinderFactory(null));
+
+		assertThat(result.getName()).isEqualTo("example");
+	}
+
+	interface MultipartProjection {
+		MultipartFile getFile();
+
+		List<MultipartFile> getFiles();
+
+		String getName();
+	}
+
 	private static MethodParameter getParameter(String methodName) {
 
 		for (Method method : Controller.class.getMethods()) {
@@ -143,6 +190,8 @@ class ProxyingHandlerMethodArgumentResolverUnitTests {
 	interface UnannotatedInterface {}
 
 	interface Controller {
+
+		void withMultipartProjection(@ProjectedPayload MultipartProjection projection);
 
 		void withSpringAnnotatedInterface(AnnotatedInterface param);
 
