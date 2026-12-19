@@ -23,6 +23,10 @@ import java.beans.Introspector;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
+import org.springframework.core.type.classreading.MetadataReader;
+import org.springframework.core.type.classreading.MetadataReaderFactory;
+import org.springframework.core.type.filter.TypeFilter;
+import org.springframework.data.util.Streamable;
 import org.springframework.util.ClassUtils;
 
 /**
@@ -30,6 +34,7 @@ import org.springframework.util.ClassUtils;
  *
  * @author Mark Paluch
  * @author Kyrylo Merzlikin
+ * @author Réda Housni Alaoui
  */
 class DefaultImplementationLookupConfigurationUnitTests {
 
@@ -55,6 +60,36 @@ class DefaultImplementationLookupConfigurationUnitTests {
 		var lookupConfiguration = idcMock.forFragment("com.acme.Repositories$NestedRepository");
 		assertThat(lookupConfiguration.getImplementationBeanName()).isEqualTo("repositories.NestedRepositoryImpl");
 		assertThat(lookupConfiguration.getImplementationClassName()).isEqualTo("NestedRepositoryImpl");
+	}
+
+	@Test
+	void shouldNotReadCandidateMetadataWhenClassNameDoesNotMatch() {
+
+		var metadataReaderFactory = mock(MetadataReaderFactory.class);
+		when(idcMock.getMetadataReaderFactory()).thenReturn(metadataReaderFactory);
+		when(idcMock.getExcludeFilters()).thenReturn(Streamable.empty());
+
+		var lookupConfiguration = idcMock.forFragment("com.acme.CustomerRepository");
+
+		assertThat(lookupConfiguration
+				.matches(BeanDefinitionBuilder.rootBeanDefinition("com.acme.OrderServiceImpl").getBeanDefinition())).isFalse();
+		verifyNoInteractions(metadataReaderFactory);
+	}
+
+	@Test
+	void shouldNotMatchExcludedCandidate() throws Exception {
+
+		var metadataReaderFactory = mock(MetadataReaderFactory.class);
+		when(metadataReaderFactory.getMetadataReader("com.acme.CustomerRepositoryImpl"))
+				.thenReturn(mock(MetadataReader.class));
+		TypeFilter excludeAll = (reader, factory) -> true;
+		when(idcMock.getMetadataReaderFactory()).thenReturn(metadataReaderFactory);
+		when(idcMock.getExcludeFilters()).thenReturn(Streamable.of(excludeAll));
+
+		var lookupConfiguration = idcMock.forFragment("com.acme.CustomerRepository");
+
+		assertThat(lookupConfiguration.matches(
+				BeanDefinitionBuilder.rootBeanDefinition("com.acme.CustomerRepositoryImpl").getBeanDefinition())).isFalse();
 	}
 
 	private static String getImplementationBeanName(ImplementationDetectionConfiguration idcMock, String interfaceName) {

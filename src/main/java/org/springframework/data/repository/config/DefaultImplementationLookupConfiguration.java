@@ -33,6 +33,7 @@ import org.springframework.util.ClassUtils;
  * @author Oliver Gierke
  * @author Mark Paluch
  * @author Kyrylo Merzlikin
+ * @author Réda Housni Alaoui
  * @since 2.1
  */
 class DefaultImplementationLookupConfiguration implements ImplementationLookupConfiguration {
@@ -98,15 +99,14 @@ class DefaultImplementationLookupConfiguration implements ImplementationLookupCo
 
 		String beanClassName = definition.getBeanClassName();
 
-		if (beanClassName == null || isExcluded(beanClassName, getExcludeFilters())) {
+		if (beanClassName == null || !getLocalName(beanClassName).equals(getImplementationClassName())) {
 			return false;
 		}
 
 		String beanPackage = ClassUtils.getPackageName(beanClassName);
-		String localName = getLocalName(beanClassName);
 
-		return localName.equals(getImplementationClassName()) //
-				&& getBasePackages().stream().anyMatch(beanPackage::startsWith);
+		return getBasePackages().stream().anyMatch(beanPackage::startsWith) //
+				&& !isExcluded(beanClassName, getExcludeFilters());
 	}
 
 	private String getLocalName(String className) {
