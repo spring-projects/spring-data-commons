@@ -78,6 +78,7 @@ import org.springframework.util.ClassUtils;
  * @author Christoph Strobl
  * @author John Blum
  * @author Mark Paluch
+ * @author Gabriel Hall
  * @since 3.0
  */
 public class RepositoryRegistrationAotProcessor
@@ -102,6 +103,8 @@ public class RepositoryRegistrationAotProcessor
 	private Environment environment = new StandardEnvironment();
 
 	private Map<String, RepositoryConfiguration<?>> configMap = Collections.emptyMap();
+
+	private final ReachableTypes reachableTypes = new ReachableTypes();
 
 	@Override
 	public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
@@ -362,7 +365,7 @@ public class RepositoryRegistrationAotProcessor
 
 		RepositoryInformation repositoryInformation = reader.getRepositoryInformation();
 		DefaultAotRepositoryContext repositoryContext = new DefaultAotRepositoryContext(bean, repositoryInformation,
-				extension.getModuleName(), aotContext, configuration.getConfigurationSource());
+				extension.getModuleName(), aotContext, configuration.getConfigurationSource(), reachableTypes);
 
 		repositoryContext.setIdentifyingAnnotations(extension.getIdentifyingAnnotations());
 

@@ -27,7 +27,6 @@ import org.springframework.core.annotation.MergedAnnotation;
 import org.springframework.data.aot.AotContext;
 import org.springframework.data.repository.core.RepositoryInformation;
 import org.springframework.data.util.Lazy;
-import org.springframework.data.util.TypeCollector;
 import org.springframework.data.util.TypeUtils;
 
 /**
@@ -36,6 +35,7 @@ import org.springframework.data.util.TypeUtils;
  * @author Christoph Strobl
  * @author John Blum
  * @author Mark Paluch
+ * @author Gabriel Hall
  * @see AotRepositoryContext
  * @since 3.0
  */
@@ -45,6 +45,7 @@ class DefaultAotRepositoryContext extends AotRepositoryContextSupport {
 	private final RepositoryConfigurationSource configurationSource;
 	private final AotContext aotContext;
 	private final RepositoryInformation repositoryInformation;
+	private final ReachableTypes reachableTypes;
 	private final Lazy<Set<MergedAnnotation<Annotation>>> resolvedAnnotations = Lazy.of(this::discoverAnnotations);
 	private final Lazy<Set<Class<?>>> managedTypes = Lazy.of(this::discoverTypes);
 
@@ -53,6 +54,11 @@ class DefaultAotRepositoryContext extends AotRepositoryContextSupport {
 
 	public DefaultAotRepositoryContext(RegisteredBean bean, RepositoryInformation repositoryInformation,
 			String moduleName, AotContext aotContext, RepositoryConfigurationSource configurationSource) {
+		this(bean, repositoryInformation, moduleName, aotContext, configurationSource, new ReachableTypes());
+	}
+
+	DefaultAotRepositoryContext(RegisteredBean bean, RepositoryInformation repositoryInformation, String moduleName,
+			AotContext aotContext, RepositoryConfigurationSource configurationSource, ReachableTypes reachableTypes) {
 
 		super(aotContext);
 
@@ -60,6 +66,7 @@ class DefaultAotRepositoryContext extends AotRepositoryContextSupport {
 		this.moduleName = moduleName;
 		this.configurationSource = configurationSource;
 		this.aotContext = aotContext;
+		this.reachableTypes = reachableTypes;
 		this.beanName = bean.getBeanName();
 	}
 
@@ -124,18 +131,18 @@ class DefaultAotRepositoryContext extends AotRepositoryContextSupport {
 
 	protected Set<Class<?>> discoverTypes() {
 
-		Set<Class<?>> types = new LinkedHashSet<>(TypeCollector.inspect(repositoryInformation.getDomainType()).list());
+		Set<Class<?>> types = new LinkedHashSet<>(reachableTypes.from(repositoryInformation.getDomainType()));
 
 		repositoryInformation.getQueryMethods().stream()
 				.flatMap(it -> TypeUtils.resolveTypesInSignature(repositoryInformation.getRepositoryInterface(), it).stream())
-				.flatMap(it -> TypeCollector.inspect(it).list().stream()).forEach(types::add);
+				.flatMap(it -> reachableTypes.from(it).stream()).forEach(types::add);
 
 		if (!getIdentifyingAnnotations().isEmpty()) {
 
-			Set<Class<?>> classes = aotContext.getTypeScanner()
-					.scanPackages(getConfigurationSource().getBasePackages().toSet())
-					.forTypesAnnotatedWith(getIdentifyingAnnotations()).collectAsSet();
-			types.addAll(TypeCollector.inspect(classes).list());
+			Set<String> packages = getConfigurationSource().getBasePackages().toSet();
+			types.addAll(reachableTypes.fromScan(packages, getIdentifyingAnnotations(),
+					() -> aotContext.getTypeScanner().scanPackages(packages)
+							.forTypesAnnotatedWith(getIdentifyingAnnotations()).collectAsSet()));
 		}
 
 		return types;
