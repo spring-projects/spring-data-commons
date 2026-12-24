@@ -49,6 +49,7 @@ import org.springframework.util.StringUtils;
  * @author Mark Paluch
  * @author Johannes Englmeier
  * @author Jan Kurella
+ * @author DaZuiZui
  */
 public class Sort implements Streamable<org.springframework.data.domain.Sort.Order>, Serializable {
 
@@ -857,6 +858,11 @@ public class Sort implements Streamable<org.springframework.data.domain.Sort.Ord
 		@Override
 		public boolean isEmpty() {
 			return recorded.getPropertyPath().isEmpty();
+		}
+
+		@Override
+		public int hashCode() {
+			return toList().hashCode();
 		}
 
 		@Override

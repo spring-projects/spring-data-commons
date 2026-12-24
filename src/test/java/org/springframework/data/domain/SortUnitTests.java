@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.data.domain.Sort.NullHandling.*;
 
 import java.util.Collection;
+import java.util.HashMap;
 
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +37,7 @@ import org.springframework.data.mapping.Person;
  * @author Thomas Darimont
  * @author Mark Paluch
  * @author Hiufung Kwok
+ * @author DaZuiZui
  */
 class SortUnitTests {
 
@@ -248,6 +250,23 @@ class SortUnitTests {
 
 		assertThat(Sort.sort(Sample.class).by(Sample::getNesteds).by(Nested::getFirstname)) //
 				.containsExactly(Order.by("nesteds.firstname"));
+	}
+
+	@Test // GH-3602
+	void typedSortHasSameHashCodeAsEquivalentSort() {
+
+		Sort typed = Sort.sort(Circle.class).by(Circle::getCenter);
+		Sort plain = Sort.by("center");
+		var entries = new HashMap<Sort, String>();
+		entries.put(typed, "value");
+
+		assertThat(typed).isEqualTo(plain).hasSameHashCodeAs(plain);
+		assertThat(entries.get(plain)).isEqualTo("value");
+	}
+
+	@Test // GH-3602
+	void emptyTypedSortHasSameHashCodeAsUnsorted() {
+		assertThat(Sort.sort(Circle.class)).isEqualTo(Sort.unsorted()).hasSameHashCodeAs(Sort.unsorted());
 	}
 
 	@Test // #2103
