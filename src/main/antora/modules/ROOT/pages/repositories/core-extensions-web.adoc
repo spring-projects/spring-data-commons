@@ -114,6 +114,10 @@ The preceding method signature causes Spring MVC try to derive a `Pageable` inst
 [IMPORTANT]
 ====
 `Sort.Order` instances resolved from request parameters are plain transfer objects carrying property names as is, without any validation against the domain model. Applications are responsible for verifying these values to prevent unintended sorting.
+
+The `IgnoreCase` modifier sets a flag on the corresponding `Sort.Order`.
+Support for case-insensitive sorting depends on the store.
+For example, Spring Data MongoDB's `Query.with(Sort)` rejects orders with this flag set.
 ====
 
 To customize this behavior, register a bean that implements the `PageableHandlerMethodArgumentResolverCustomizer` interface or the `SortHandlerMethodArgumentResolverCustomizer` interface, respectively.
