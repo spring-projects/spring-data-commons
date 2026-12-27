@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingDeque;
@@ -27,6 +28,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.assertj.core.api.AbstractBooleanAssert;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,6 +39,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.data.mapping.Child;
 import org.springframework.data.mapping.Person;
 import org.springframework.data.mapping.PersonDocument;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * Unit tests for {@link EntityCallbackDiscoverer}.
@@ -59,6 +62,38 @@ class EntityCallbackDiscovererUnitTests {
 				ResolvableType.forType(BeforeSaveCallback.class));
 
 		assertThat(entityCallbacks).hasSize(1).element(0).isInstanceOf(MyBeforeSaveCallback.class);
+	}
+
+	@Test
+	void shouldFindCallbacksForEntityTypeThatIsNotCacheSafe() {
+
+		var discoverer = discovererUsingPlatformClassLoader();
+		var callback = new MyBeforeSaveCallback();
+		discoverer.addEntityCallback(callback);
+
+		Collection<EntityCallback<Person>> entityCallbacks = discoverer.getEntityCallbacks(PersonDocument.class,
+				ResolvableType.forClass(BeforeSaveCallback.class));
+
+		assertThat(entityCallbacks).containsExactly(callback);
+	}
+
+	@Test
+	void shouldNotCacheCallbackTypeThatIsNotCacheSafe() {
+
+		var discoverer = discovererUsingPlatformClassLoader();
+
+		// String is cache safe for the platform class loader, BeforeSaveCallback is not
+		discoverer.getEntityCallbacks(String.class, ResolvableType.forClass(BeforeSaveCallback.class));
+
+		assertThat((Map<?, ?>) ReflectionTestUtils.getField(discoverer, "retrieverCache")).isEmpty();
+	}
+
+	private static EntityCallbackDiscoverer discovererUsingPlatformClassLoader() {
+
+		var beanFactory = new DefaultListableBeanFactory();
+		beanFactory.setBeanClassLoader(ClassLoader.getPlatformClassLoader());
+
+		return new EntityCallbackDiscoverer(beanFactory);
 	}
 
 	@Test // DATACMNS-1735

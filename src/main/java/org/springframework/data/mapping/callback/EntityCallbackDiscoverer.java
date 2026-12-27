@@ -111,7 +111,7 @@ class EntityCallbackDiscoverer {
 		}
 
 		if (this.beanClassLoader == null || ClassUtils.isCacheSafe(entity, this.beanClassLoader)
-				&& ClassUtils.isCacheSafe(entity, this.beanClassLoader)) {
+				&& ClassUtils.isCacheSafe(callbackType.toClass(), this.beanClassLoader)) {
 
 			// Fully synchronized building and caching of a CallbackRetriever
 			synchronized (this.defaultRetriever) {
@@ -127,7 +127,7 @@ class EntityCallbackDiscoverer {
 			}
 		} else {
 			// No CallbackRetriever caching -> no synchronization necessary
-			return (Collection) retrieveEntityCallbacks(callbackType, callbackType, null);
+			return (Collection) retrieveEntityCallbacks(ResolvableType.forClass(entity), callbackType, null);
 		}
 	}
 
