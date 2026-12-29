@@ -24,7 +24,9 @@ import java.util.Collections;
 
 import org.junit.jupiter.api.Test;
 
+import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
+import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.annotation.ComponentScan.Filter;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Primary;
@@ -40,11 +42,13 @@ import org.springframework.data.repository.core.support.AbstractRepositoryMetada
 import org.springframework.data.repository.core.support.RepositoryFactoryBeanSupport;
 import org.springframework.data.repository.core.support.RepositoryFactorySupport;
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
+import org.springframework.data.util.Streamable;
 
 /**
  * Unit tests for {@link RepositoryConfigurationExtensionSupport}.
  *
  * @author Oliver Gierke
+ * @author Aayush Garg
  */
 class RepositoryConfigurationExtensionSupportUnitTests {
 
@@ -69,6 +73,42 @@ class RepositoryConfigurationExtensionSupportUnitTests {
 
 		var metadata = AbstractRepositoryMetadata.getMetadata(ExtendingInterface.class);
 		assertThat(extension.isStrictRepositoryCandidate(metadata)).isTrue();
+	}
+
+	@Test // GH-3600
+	void preservesRepositoryCandidateOrder() {
+
+		var source = mock(RepositoryConfigurationSource.class);
+		var loader = new DefaultResourceLoader();
+		BeanDefinition plain = new RootBeanDefinition(PlainTypeRepository.class);
+		BeanDefinition annotated = new RootBeanDefinition(AnnotatedTypeRepository.class);
+
+		var extension = new SampleRepositoryConfigurationExtension() {
+
+			@Override
+			protected <T extends RepositoryConfigurationSource> RepositoryConfiguration<T> getRepositoryConfiguration(
+					BeanDefinition candidate, T configSource) {
+
+				// Use fixed hashes so iteration of an unordered set does not depend on object identity.
+				return new DefaultRepositoryConfiguration<>(configSource, candidate, this) {
+
+					@Override
+					public int hashCode() {
+						return candidate == plain ? 1 : 0;
+					}
+				};
+			}
+		};
+
+		when(source.getCandidates(loader)).thenReturn(Streamable.of(plain, annotated));
+		assertThat(extension.getRepositoryConfigurations(source, loader)) //
+				.extracting(RepositoryConfiguration::getRepositoryInterface) //
+				.containsExactly(PlainTypeRepository.class.getName(), AnnotatedTypeRepository.class.getName());
+
+		when(source.getCandidates(loader)).thenReturn(Streamable.of(annotated, plain));
+		assertThat(extension.getRepositoryConfigurations(source, loader)) //
+				.extracting(RepositoryConfiguration::getRepositoryInterface) //
+				.containsExactly(AnnotatedTypeRepository.class.getName(), PlainTypeRepository.class.getName());
 	}
 
 	@Test // DATACMNS-1174
