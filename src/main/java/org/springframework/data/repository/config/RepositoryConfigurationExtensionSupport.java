@@ -20,7 +20,7 @@ import static org.springframework.beans.factory.support.BeanDefinitionReaderUtil
 import java.lang.annotation.Annotation;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -51,6 +51,7 @@ import org.springframework.util.StringUtils;
  * @author Mark Paluch
  * @author Christoph Strobl
  * @author Johannes Englmeier
+ * @author Aayush Garg
  */
 public abstract class RepositoryConfigurationExtensionSupport implements RepositoryConfigurationExtension {
 
@@ -77,7 +78,7 @@ public abstract class RepositoryConfigurationExtensionSupport implements Reposit
 		Assert.notNull(configSource, "ConfigSource must not be null");
 		Assert.notNull(loader, "Loader must not be null");
 
-		Set<RepositoryConfiguration<T>> result = new HashSet<>();
+		Set<RepositoryConfiguration<T>> result = new LinkedHashSet<>();
 
 		for (BeanDefinition candidate : configSource.getCandidates(loader)) {
 
